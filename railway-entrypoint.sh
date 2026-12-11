@@ -119,7 +119,7 @@ unset DATABASE_URL
 # --- memory ----------------------------------------------------------------------------
 # Measured on Railway: the server needs about 0.3 GB besides its heap (classes, threads,
 # code cache, the JavaScript engine), so the heap gets what is left of the limit, at most half
-# of it once that is 340 MB or more, between 160 MB and 2 GB. Live data after a collection
+# of it once that is 340 MB or more, between 160 MB and 1 GB (CONDUCTOR_HEAP_MB for more). Live data after a collection
 # was about 85 MB under steady load.
 limit_mb=0
 if [ -r /sys/fs/cgroup/memory.max ]; then
@@ -138,7 +138,7 @@ if [ -z "${JAVA_OPTS:-}" ]; then
     half=$((limit_mb / 2))
     [ "$heap" -gt "$half" ] && [ "$half" -ge 340 ] && heap=$half
     [ "$heap" -lt 160 ] && heap=160
-    [ "$heap" -gt 2048 ] && heap=2048
+    [ "$heap" -gt 1024 ] && heap=1024
   else
     heap=1024
   fi

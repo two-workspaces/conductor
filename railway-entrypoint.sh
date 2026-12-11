@@ -125,7 +125,7 @@ if [ -r /sys/fs/cgroup/memory.max ]; then
   m=$(cat /sys/fs/cgroup/memory.max)
   [ "$m" != max ] && limit_mb=$((m / 1024 / 1024))
 fi
-MIN_MB="${CONDUCTOR_MIN_MEMORY_MB:-480}"
+MIN_MB="${CONDUCTOR_MIN_MEMORY_MB:-400}"
 if [ "$limit_mb" -gt 0 ] && [ "$limit_mb" -lt "$MIN_MB" ]; then
   park "This service has $limit_mb MB of memory; Conductor needs at least $MIN_MB MB. Raise the service's memory limit in Settings > Resources and redeploy."
 fi

@@ -118,8 +118,10 @@ export SPRING_DATASOURCE_PASSWORD
 unset DATABASE_URL
 
 # --- memory ----------------------------------------------------------------------------
-# Measured on Railway: the server needs about 0.35 GB besides its heap (classes, threads,
-# code cache), so the heap gets what is left of the limit, between 160 MB and 2 GB.
+# Measured on Railway: the server needs about 0.3 GB besides its heap (classes, threads,
+# code cache, the JavaScript engine), so the heap gets what is left of the limit, at most half
+# of it once that is 340 MB or more, between 160 MB and 2 GB. Live data after a collection
+# was about 85 MB under steady load.
 limit_mb=0
 if [ -r /sys/fs/cgroup/memory.max ]; then
   m=$(cat /sys/fs/cgroup/memory.max)
@@ -143,7 +145,14 @@ if [ -z "${JAVA_OPTS:-}" ]; then
   fi
   # Serial GC gives memory back to the system between bursts and has the smallest overhead,
   # which suits one server on a metered plan; G1 above 2 GB of heap would buy little here.
-  JAVA_OPTS="-Xms64m -Xmx${heap}m -XX:+UseSerialGC -XX:MaxHeapFreeRatio=30 -XX:MinHeapFreeRatio=10 -XX:ReservedCodeCacheSize=96m -Xss512k -XX:+ExitOnOutOfMemoryError"
+  JAVA_OPTS="-Xms64m -Xmx${heap}m -XX:+UseSerialGC -XX:MaxHeapFreeRatio=30 -XX:MinHeapFreeRatio=10 -Xss512k -XX:+ExitOnOutOfMemoryError"
+  # Under 1 GB only the quick JIT tier runs: about 75 MB less native memory (measured at a
+  # 0.5 GB limit), and the server spends its time waiting on Postgres, not computing.
+  if [ "$limit_mb" -gt 0 ] && [ "$limit_mb" -lt 1000 ]; then
+    JAVA_OPTS="$JAVA_OPTS -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=48m"
+  else
+    JAVA_OPTS="$JAVA_OPTS -XX:ReservedCodeCacheSize=96m"
+  fi
   log "memory limit ${limit_mb} MB (0 = none): Java heap ${heap} MB"
 fi
 JAVA_OPTS="$JAVA_OPTS ${JAVA_OPTS_EXTRA:-}"

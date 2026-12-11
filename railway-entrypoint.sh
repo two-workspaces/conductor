@@ -67,8 +67,7 @@ park() {
 mkdir -p /run/nginx
 # One nginx worker per host CPU is far more than one service needs.
 sed -i 's/^worker_processes .*/worker_processes 2;/' /etc/nginx/nginx.conf
-# nginx logs to stdout/stderr so they show in the deploy logs.
-ln -sf /dev/stdout /var/log/nginx/access.log
+# nginx errors go to the deploy logs.
 ln -sf /dev/stderr /var/log/nginx/error.log
 
 # --- variables -------------------------------------------------------------------------
@@ -195,6 +194,8 @@ server {
   listen [::]:$PORT default_server;
   server_tokens off;
   client_max_body_size 110m;
+  # Railway's HTTP logs already list every request; workers polling would flood the deploy logs.
+  access_log off;
 
   # Railway's healthcheck sends no password; it learns only whether the server is up.
   location = /healthz {

@@ -6,7 +6,7 @@
 
 ## About Hosting Conductor
 
-- **A login in front.** Conductor OSS has no authentication: anyone who can reach it can start, change or delete workflows. Here the public domain is guarded by a password (HTTP basic auth) covering the UI, the REST API, Swagger and the metrics. The user is `CONDUCTOR_USER`, the password a generated `CONDUCTOR_PASSWORD`.
+- **A login in front.** Conductor OSS has no authentication: anyone who can reach it can start, change or delete workflows. Here the public domain is guarded by a password (HTTP basic auth) covering the UI, the REST API, Swagger and the metrics; only `/healthz` answers without it. The user is `CONDUCTOR_USER`, the password a generated `CONDUCTOR_PASSWORD`. Requests another website triggers from a signed-in browser are refused.
 - **Two services, nothing else.** **Conductor** (the server and the UI) and **Postgres**, which holds the workflow state, the task queues, the search index behind the Executions page and large payloads. No Elasticsearch, no Redis.
 - **Workers inside the project skip the login.** A worker running as another service in the same Railway project talks to `http://conductor.railway.internal:8080/api` over the private network.
 - **Durable.** Workflow definitions, running and finished executions and queued tasks live in Postgres; uploaded task files on a volume. Redeploys and restarts resume work where it stopped.
@@ -36,7 +36,7 @@
 **Call the API from outside.** Every request needs the same login, e.g.
 `curl -u admin:PASSWORD https://YOUR-DOMAIN/api/metadata/workflow`. Conductor's SDKs accept a server URL; put the login in it (`https://admin:PASSWORD@YOUR-DOMAIN/api`) or add an `Authorization: Basic …` header, depending on the SDK.
 
-**Workers in the same project.** Point them at `http://conductor.railway.internal:8080/api` (use the Conductor service's name if you renamed it). Port 8080 is the server itself, without the login: it is not on the public domain and only services inside this project and environment can reach it. Don't add a public domain or TCP proxy for port 8080.
+**Workers in the same project.** Point them at `http://conductor.railway.internal:8080/api` (use the Conductor service's name if you renamed it). Port 8080 is the server itself, without the login: it is not on the public domain and only services inside this project and environment can reach it. Don't add a public domain or TCP proxy for port 8080. Metrics for Prometheus are at `/actuator/prometheus` on either port. The gRPC API is off; workers use HTTP.
 
 **Try it.** Register a task and a workflow, start it, then act as the worker:
 
@@ -48,9 +48,11 @@ curl -u admin:PASSWORD 'https://YOUR-DOMAIN/api/tasks/poll/greet?workerid=me'
 curl -u admin:PASSWORD -H 'Content-Type: application/json' https://YOUR-DOMAIN/api/tasks -d '{"workflowInstanceId":"WORKFLOW_ID","taskId":"TASK_ID","status":"COMPLETED","outputData":{"msg":"hi"}}'
 ```
 
+**Scripts.** INLINE tasks run JavaScript in GraalJS with host access restricted: scripts see their inputs but can't call Java methods on them, which would otherwise let a workflow author run anything inside the container. Upstream makes this the default from 3.35.
+
 **LLM tasks.** Set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` (others: `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `AZURE_OPENAI_API_KEY`…, see Conductor's docs) on the Conductor service to use the built-in LLM tasks.
 
-**Memory.** MEMORY_PLACEHOLDER
+**Memory.** Measured on Railway: the Conductor service sits at about 0.35-0.45 GB and Postgres at 0.1-0.4 GB (most of that is cache the kernel gives back), so the pair needs roughly 0.5-0.8 GB. Both fit the 0.5 GB per-service limit of the Free plan: a first boot on an empty database and 3,000 workflow round trips, 16 at a time, ran at 0.5 GB with no restarts. The Java heap follows the service's memory limit (160 MB at 0.5 GB, 476 MB at 1 GB, up to 2 GB), and under 1 GB only the quick JIT tier runs to save native memory. Below 400 MB the service shows a page asking for more instead of starting. `CONDUCTOR_HEAP_MB` sets the heap yourself, `JAVA_OPTS` replaces all JVM options, `DB_POOL_SIZE` (default 10) sizes the connection pool. Give the service 1 GB or more for big payloads or many concurrent workflows.
 
 **Upgrades.** The image is pinned to a Conductor release; the template repo moves it forward and Conductor migrates the Postgres schema on boot.
 

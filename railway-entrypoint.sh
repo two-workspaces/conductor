@@ -204,6 +204,13 @@ server {
     access_log off;
   }
 
+  # Browsers attach a saved login to requests that other sites trigger, so a request that
+  # carries another site's Origin is refused. Workers and curl send no Origin.
+  set \$origin_ok 0;
+  if (\$http_origin = "") { set \$origin_ok 1; }
+  if (\$http_origin = "https://\$host") { set \$origin_ok 1; }
+  if (\$origin_ok = 0) { return 403 "Cross-site request refused\n"; }
+
   # Everything else, the UI and the whole API, needs the login.
   auth_basic "Conductor";
   auth_basic_user_file /etc/nginx/railway/htpasswd;

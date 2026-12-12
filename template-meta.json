@@ -4,5 +4,6 @@
   "category": "Automation",
   "image": "https://raw.githubusercontent.com/two-workspaces/conductor/main/icon.svg",
   "short_name": "Conductor Server",
-  "id": "f0758004-0d16-4cec-a304-9d43ca4d0968"
+  "id": "f0758004-0d16-4cec-a304-9d43ca4d0968",
+  "published": true
 }
